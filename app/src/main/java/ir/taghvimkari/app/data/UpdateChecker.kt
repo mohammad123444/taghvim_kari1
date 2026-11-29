@@ -110,7 +110,7 @@ object UpdateChecker {
                 return@runCatching UpdateResult.Available(toInfo(best))
             }
 
-            // 3) last resort: a version tag without any Release (the APK is then taken from the tag's page)
+            // 3) last resort: a version tag without any Release (the APK link is then built as .../releases/download/<tag>/app-release.apk)
             val tagsReply = get("$base/tags?per_page=50")
             if (tagsReply.code == 200) {
                 val tags = JSONArray(tagsReply.body)
@@ -123,7 +123,12 @@ object UpdateChecker {
                 if (bestTag != null) {
                     if (!Version.isNewer(bestTag, currentVersion)) return@runCatching UpdateResult.UpToDate(bestTag.removePrefix("v"), repo)
                     return@runCatching UpdateResult.Available(
-                        UpdateInfo(bestTag.removePrefix("v"), "https://github.com/$repo/releases/tag/$bestTag", null, "")
+                        UpdateInfo(
+                            bestTag.removePrefix("v"),
+                            "https://github.com/$repo/releases/tag/$bestTag",
+                            "https://github.com/$repo/releases/download/$bestTag/app-release.apk",
+                            ""
+                        )
                     )
                 }
             }

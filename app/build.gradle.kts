@@ -5,7 +5,7 @@ plugins {
 }
 
 // Values injected by GitHub Actions (all optional for local builds).
-val ciVersionName: String = System.getenv("APP_VERSION_NAME") ?: "3.1.4"
+val ciVersionName: String = System.getenv("APP_VERSION_NAME") ?: "3.1.5"
 // Derived from the version (1.4.0 -> 10400) so debug and release builds always compare correctly,
 // otherwise Android refuses the update as a "downgrade".
 val ciVersionCode: Int = ciVersionName.split(".").map { it.toIntOrNull() ?: 0 }.let {
@@ -18,7 +18,9 @@ ciVersionName.split(".").map { it.toIntOrNull() ?: 0 }.let { parts ->
     }
 }
 // "owner/repo" of the GitHub repository whose Releases are checked for updates.
-val updateRepo: String = (project.findProperty("updateRepo") as String?) ?: System.getenv("GITHUB_REPOSITORY") ?: ""
+// The APKs are published as Releases in this separate public repository (asset name: app-release.apk),
+// whichever repository builds the app; -PupdateRepo=owner/repo overrides it.
+val updateRepo: String = (project.findProperty("updateRepo") as String?) ?: "mohammad123444/download-tahvim-kari"
 
 android {
     namespace = "ir.taghvimkari.app"
