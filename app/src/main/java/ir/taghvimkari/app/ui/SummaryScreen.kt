@@ -2,12 +2,14 @@ package ir.taghvimkari.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -67,7 +71,7 @@ import ir.taghvimkari.app.domain.toPersian
 import ir.taghvimkari.app.domain.totals
 import java.time.LocalDate
 
-private val NAME_W = 112.dp
+private val NAME_W = 118.dp
 private val COL_W = 70.dp
 
 private fun monthRange(year: Int, month: Int): Pair<LocalDate, LocalDate> =
@@ -113,6 +117,7 @@ internal fun summaryRowFor(viewModel: PeopleViewModel, p: Person, from: LocalDat
  * the evaluation score, the reward/punishment of the same dates (+ / −), a typed number with a comment,
  * a typed «سطح» number — and the sum of those four.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SummaryScreen(viewModel: PeopleViewModel) {
     val context = LocalContext.current
@@ -140,102 +145,120 @@ fun SummaryScreen(viewModel: PeopleViewModel) {
         .filter { nameMatches(it.name, query) }
         .map { p -> summaryRowFor(viewModel, p, from, to) }
 
+    // One scroll position shared by the header row and every person row, so the number columns move together
+    // while the «نام» column (and the header row on top) stay put.
+    val hScroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(CardGap)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp)
     ) {
-        AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("بازهٔ جمع‌بندی", fontWeight = FontWeight.Bold, color = Navy, style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton(dateBoxText("از", fromEpoch), { picker = 1 }, Modifier.weight(1f), icon = Icons.Default.DateRange, filled = false)
-                    ActionButton(dateBoxText("تا", toEpoch), { picker = 2 }, Modifier.weight(1f), icon = Icons.Default.DateRange, filled = false)
+        item {
+            Box(Modifier.padding(bottom = CardGap)) {
+                AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("بازهٔ جمع‌بندی", fontWeight = FontWeight.Bold, color = Navy, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActionButton(dateBoxText("از", fromEpoch), { picker = 1 }, Modifier.weight(1f), icon = Icons.Default.DateRange, filled = false)
+                        ActionButton(dateBoxText("تا", toEpoch), { picker = 2 }, Modifier.weight(1f), icon = Icons.Default.DateRange, filled = false)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuickChip("ماه جاری", {
+                            val (a, b) = monthRange(thisMonth.year, thisMonth.month)
+                            fromEpoch = a.toEpochDay(); toEpoch = b.toEpochDay()
+                        })
+                        QuickChip("ماه قبل", {
+                            val y = if (thisMonth.month == 1) thisMonth.year - 1 else thisMonth.year
+                            val m = if (thisMonth.month == 1) 12 else thisMonth.month - 1
+                            val (a, b) = monthRange(y, m)
+                            fromEpoch = a.toEpochDay(); toEpoch = b.toEpochDay()
+                        })
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickChip("ماه جاری", {
-                        val (a, b) = monthRange(thisMonth.year, thisMonth.month)
-                        fromEpoch = a.toEpochDay(); toEpoch = b.toEpochDay()
-                    })
-                    QuickChip("ماه قبل", {
-                        val y = if (thisMonth.month == 1) thisMonth.year - 1 else thisMonth.year
-                        val m = if (thisMonth.month == 1) 12 else thisMonth.month - 1
-                        val (a, b) = monthRange(y, m)
-                        fromEpoch = a.toEpochDay(); toEpoch = b.toEpochDay()
-                    })
-                }
+            }
         }
 
         // The search stays folded until needed; the dot shows while a search is on.
-        FoldBox("جستجوی پیشرفته", active = query.isNotBlank() || showInactive) {
-            OutlinedTextField(
-                shape = FormFieldShape, colors = formFieldColors(),
-                value = query, onValueChange = { query = it },
-                label = { Text("جستجوی نام") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("نمایش غیرفعال‌ها (از واحد رفته‌ها)", Modifier.weight(1f))
-                Switch(checked = showInactive, onCheckedChange = { showInactive = it })
+        item {
+            Box(Modifier.padding(bottom = CardGap)) {
+                FoldBox("جستجوی پیشرفته", active = query.isNotBlank() || showInactive) {
+                    OutlinedTextField(
+                        shape = FormFieldShape, colors = formFieldColors(),
+                        value = query, onValueChange = { query = it },
+                        label = { Text("جستجوی نام") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("نمایش غیرفعال‌ها (از واحد رفته‌ها)", Modifier.weight(1f))
+                        Switch(checked = showInactive, onCheckedChange = { showInactive = it })
+                    }
+                }
             }
         }
 
         if (rows.isEmpty()) {
-            if (hasPeriod && people.any { it.active } && searchTooShort(query)) {
-                // a name still shorter than 3 characters: nothing to say
-            } else {
-                EmptyMessage(
-                    when {
-                        !hasPeriod -> "ابتدا تاریخ «از» و «تا» را انتخاب کنید."
-                        people.none { it.active } -> "ابتدا در بخش «نیروها» افراد را ثبت کنید."
-                        else -> "نیرویی پیدا نشد."
-                    }
-                )
+            // a name still shorter than 3 characters: nothing to say
+            if (!(hasPeriod && people.any { it.active } && searchTooShort(query))) {
+                item {
+                    EmptyMessage(
+                        when {
+                            !hasPeriod -> "ابتدا تاریخ «از» و «تا» را انتخاب کنید."
+                            people.none { it.active } -> "ابتدا در بخش «نیروها» افراد را ثبت کنید."
+                            else -> "نیرویی پیدا نشد."
+                        }
+                    )
+                }
             }
         } else {
-            val tableWidth = NAME_W + COL_W * 6
-            AppCard {
-                Column(Modifier.horizontalScroll(rememberScrollState()).width(tableWidth)) {
-                    SUMMARY_ORDER.forEach { emp ->
-                        val group = rows.filter { it.person.employment == emp }
-                        if (group.isEmpty()) return@forEach
-                        val folded = emp.name in foldedGroups.split(",")
-                        // group header: tap to fold / unfold
-                        Row(
-                            Modifier
-                                .width(tableWidth)
-                                .background(employmentAccent(emp).copy(alpha = .12f))
-                                .clickable {
-                                    val set = foldedGroups.split(",").filter { it.isNotEmpty() }.toSet()
-                                    foldedGroups = (if (folded) set - emp.name else set + emp.name).joinToString(",")
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(summaryTitle(emp), Modifier.weight(1f), fontWeight = FontWeight.Bold, color = employmentAccent(emp))
-                            Text("${group.size.toPersian()} نفر", color = Color.Gray, style = MaterialTheme.typography.labelMedium)
-                            Text(if (folded) "▼" else "▲", Modifier.padding(start = 10.dp), color = employmentAccent(emp))
-                        }
-                        if (!folded) {
-                            Row(Modifier.background(Purple.copy(alpha = .06f))) {
-                                SummaryCellBox(NAME_W, "نام", Purple, bold = true)
-                                SummaryCellBox(COL_W, "جمع", Purple, bold = true)
-                                SummaryCellBox(COL_W, "رئیس", Purple, bold = true)
-                                SummaryCellBox(COL_W, "ملاحظات", Purple, bold = true)
-                                SummaryCellBox(COL_W, "تشویقی ✎", RewardGreen, bold = true, onClick = { bulkBonus = true })
-                                SummaryCellBox(COL_W, "تشویق / تنبیه", Purple, bold = true)
-                                SummaryCellBox(COL_W, "ارزشیابی", Purple, bold = true)
+            // The column titles: always on top while the people scroll underneath.
+            stickyHeader {
+                Row(Modifier.fillMaxWidth().background(Color.White).background(Purple.copy(alpha = .08f))) {
+                    SummaryCellBox(NAME_W, "نام", Purple, bold = true)
+                    Row(Modifier.weight(1f).horizontalScroll(hScroll)) {
+                        SummaryCellBox(COL_W, "جمع", Purple, bold = true)
+                        SummaryCellBox(COL_W, "رئیس", Purple, bold = true)
+                        SummaryCellBox(COL_W, "ملاحظات", Purple, bold = true)
+                        SummaryCellBox(COL_W, "تشویقی ✎", RewardGreen, bold = true, onClick = { bulkBonus = true })
+                        SummaryCellBox(COL_W, "تشویق / تنبیه", Purple, bold = true)
+                        SummaryCellBox(COL_W, "ارزشیابی", Purple, bold = true)
+                    }
+                }
+            }
+            SUMMARY_ORDER.forEach { emp ->
+                val group = rows.filter { it.person.employment == emp }
+                if (group.isEmpty()) return@forEach
+                val folded = emp.name in foldedGroups.split(",")
+                // group header: tap to fold / unfold
+                item(key = "group-${emp.name}") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .background(employmentAccent(emp).copy(alpha = .12f))
+                            .clickable {
+                                val set = foldedGroups.split(",").filter { it.isNotEmpty() }.toSet()
+                                foldedGroups = (if (folded) set - emp.name else set + emp.name).joinToString(",")
                             }
-                            group.forEach { r ->
-                                Box(Modifier.width(tableWidth).height(1.dp).background(Color(0xFFEAE8F5)))
-                                Row {
-                                    SummaryCellBox(
-                                        NAME_W,
-                                        r.person.name + (if (r.person.shiftName.isNotBlank()) " (${r.person.shiftName})" else "") +
-                                            (if (!r.person.active) " • غیرفعال" else ""),
-                                        if (r.person.isMember) MemberNameColor else LeaderNameColor,
-                                        bold = !r.person.isMember, align = TextAlign.Start,
-                                        fontSize = if (r.person.isMember) AppText.small else AppText.body
-                                    )
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(summaryTitle(emp), Modifier.weight(1f), fontWeight = FontWeight.Bold, color = employmentAccent(emp))
+                        Text("${group.size.toPersian()} نفر", color = Color.Gray, style = MaterialTheme.typography.labelMedium)
+                        Text(if (folded) "▼" else "▲", Modifier.padding(start = 10.dp), color = employmentAccent(emp))
+                    }
+                }
+                if (!folded) {
+                    items(group, key = { it.person.id }) { r ->
+                        Column(Modifier.fillMaxWidth().background(Color.White)) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFEAE8F5)))
+                            Row(Modifier.fillMaxWidth()) {
+                                SummaryCellBox(
+                                    NAME_W,
+                                    r.person.name + (if (!r.person.active) " • غیرفعال" else ""),
+                                    if (r.person.isMember) MemberNameColor else LeaderNameColor,
+                                    bold = !r.person.isMember, align = TextAlign.Start,
+                                    fontSize = if (r.person.isMember) AppText.small else AppText.body
+                                )
+                                Row(Modifier.weight(1f).horizontalScroll(hScroll)) {
                                     SummaryCellBox(COL_W, formatNumber(r.total), Navy, bold = true, bg = Navy.copy(alpha = .08f))
                                     SummaryCellBox(
                                         COL_W, r.cell?.level?.let { formatNumber(it) } ?: "—",
@@ -273,11 +296,14 @@ fun SummaryScreen(viewModel: PeopleViewModel) {
                     }
                 }
             }
-            Text(
-                "ستون‌های «رئیس»، «ملاحظات» و «تشویقی» را با لمس کردن پر کنید؛ در «ملاحظات» می‌توانید دلیلش را هم بنویسید. با لمس عنوان «تشویقی ✎» برای هر گروه (رسمی، پیمانکاری، قرارداد مستقیم) یک عدد را یکجا ثبت می‌کنید.",
-                color = Color.Gray,
-                style = MaterialTheme.typography.bodySmall
-            )
+            item {
+                Text(
+                    "ستون‌های «رئیس»، «ملاحظات» و «تشویقی» را با لمس کردن پر کنید؛ در «ملاحظات» می‌توانید دلیلش را هم بنویسید. با لمس عنوان «تشویقی ✎» برای هر گروه (رسمی، پیمانکاری، قرارداد مستقیم) یک عدد را یکجا ثبت می‌کنید.",
+                    Modifier.padding(top = CardGap),
+                    color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
     // Floating averages: stay on screen while scrolling, one per employment kind.
