@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,27 +29,90 @@ import ir.taghvimkari.app.domain.EvaluationItems
 import ir.taghvimkari.app.domain.Evaluations
 import ir.taghvimkari.app.domain.ExemplarRow
 import ir.taghvimkari.app.domain.Person
+import ir.taghvimkari.app.domain.exemplarByPeriod
 import ir.taghvimkari.app.domain.exemplarRanking
+import ir.taghvimkari.app.domain.periodText
+import java.time.LocalDate
 import ir.taghvimkari.app.domain.formatScore
 import ir.taghvimkari.app.domain.toPersian
 
 /**
  * «کارمند نمونه»: for رسمی، قراردادی and پیمانکاری the page shows only the best person (the highest average final score of
  * his evaluations); the fold button lists everyone of that type from the best score to the lowest.
+ * The «از» / «تا» boxes limit the evaluations to a date range, and «به تفکیک دوره» shows a separate ranking for every
+ * evaluation period inside that range.
  */
 @Composable
 fun ExemplarSection(people: List<Person>, evaluations: List<EvaluationEntry>) {
-    val ranking = remember(people, evaluations) { exemplarRanking(people, evaluations) }
+    var fromEpoch by rememberSaveable { mutableStateOf(NO_DATE) }
+    var toEpoch by rememberSaveable { mutableStateOf(NO_DATE) }
+    var split by rememberSaveable { mutableStateOf(0) } // 0 whole range, 1 period by period
+    var picker by rememberSaveable { mutableStateOf(0) } // 0 closed, 1 from, 2 to
+
+    val from = if (fromEpoch == NO_DATE) null else LocalDate.ofEpochDay(fromEpoch)
+    val to = if (toEpoch == NO_DATE) null else LocalDate.ofEpochDay(toEpoch)
+    val ranking = remember(people, evaluations, fromEpoch, toEpoch) { exemplarRanking(people, evaluations, from, to) }
+    val periods = remember(people, evaluations, fromEpoch, toEpoch) { exemplarByPeriod(people, evaluations, from, to) }
+
     Column(verticalArrangement = Arrangement.spacedBy(CardGap)) {
-        Employment.entries.forEach { emp ->
-            ExemplarGroup(emp, ranking[emp].orEmpty())
+        AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("بازهٔ زمانی", color = Purple, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { picker = 1 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("از", fromEpoch)) }
+                OutlinedButton(onClick = { picker = 2 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("تا", toEpoch)) }
+            }
+            if (fromEpoch != NO_DATE || toEpoch != NO_DATE) {
+                TextButton(onClick = { fromEpoch = NO_DATE; toEpoch = NO_DATE }) { Text("پاک کردن بازه") }
+            }
+            SegmentedTabs(options = listOf("کل بازه", "به تفکیک دوره"), selected = split, onSelect = { split = it })
         }
+
+        if (split == 0) {
+            Employment.entries.forEach { emp -> ExemplarGroup(emp.name, emp, ranking[emp].orEmpty()) }
+        } else if (periods.isEmpty()) {
+            EmptyMessage("در این بازه ارزیابی کامل‌شده‌ای ثبت نشده است.")
+        } else {
+            periods.forEach { period ->
+                Text(
+                    periodText(period.from, period.to),
+                    color = Navy, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                )
+                Employment.entries.forEach { emp ->
+                    ExemplarGroup("${period.from.toEpochDay()}_${period.to.toEpochDay()}_${emp.name}", emp, period.ranking[emp].orEmpty())
+                }
+            }
+        }
+    }
+
+    if (picker != 0) {
+        JalaliDatePickerDialog(
+            initial = LocalDate.ofEpochDay(
+                when {
+                    picker == 1 && fromEpoch != NO_DATE -> fromEpoch
+                    picker == 2 && toEpoch != NO_DATE -> toEpoch
+                    else -> LocalDate.now().toEpochDay()
+                }
+            ),
+            title = if (picker == 1) "تاریخ شروع" else "تاریخ پایان",
+            onDismiss = { picker = 0 },
+            onPick = { d ->
+                if (picker == 1) {
+                    fromEpoch = d.toEpochDay()
+                    if (toEpoch != NO_DATE && toEpoch < fromEpoch) toEpoch = fromEpoch
+                } else {
+                    toEpoch = d.toEpochDay()
+                    if (fromEpoch != NO_DATE && fromEpoch > toEpoch) fromEpoch = toEpoch
+                }
+                picker = 0
+            }
+        )
     }
 }
 
 @Composable
-private fun ExemplarGroup(employment: Employment, rows: List<ExemplarRow>) {
-    var expanded by rememberSaveable(employment.name) { mutableStateOf(false) }
+private fun ExemplarGroup(key: String, employment: Employment, rows: List<ExemplarRow>) {
+    var expanded by rememberSaveable(key) { mutableStateOf(false) }
     AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().then(if (rows.size > 1) Modifier.clickable { expanded = !expanded } else Modifier),

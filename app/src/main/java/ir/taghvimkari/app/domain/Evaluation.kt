@@ -182,8 +182,16 @@ data class ExemplarRow(val person: Person, val average: Double, val evaluationCo
  * score down. Only people with at least one complete evaluation are listed; a tie goes to the one with more
  * evaluations, then to the name.
  */
-fun exemplarRanking(people: List<Person>, evaluations: List<EvaluationEntry>): Map<Employment, List<ExemplarRow>> {
-    val byPerson = evaluations.filter { it.isComplete }.groupBy { it.personId }
+fun exemplarRanking(
+    people: List<Person>,
+    evaluations: List<EvaluationEntry>,
+    from: LocalDate? = null,
+    to: LocalDate? = null
+): Map<Employment, List<ExemplarRow>> {
+    // With a date range only the evaluations whose period touches [from, to] count (empty bound = no limit).
+    val byPerson = evaluations
+        .filter { it.isComplete && (from == null || it.dateTo >= from) && (to == null || it.date <= to) }
+        .groupBy { it.personId }
     val rows = people.filter { it.active }.mapNotNull { p ->
         val list = byPerson[p.id].orEmpty()
         if (list.isEmpty()) null else ExemplarRow(p, Evaluations.average(list), list.size)
@@ -195,5 +203,24 @@ fun exemplarRanking(people: List<Person>, evaluations: List<EvaluationEntry>): M
                     .thenByDescending { it.evaluationCount }
                     .thenComparator { a, b -> compareNames(a.person.name, b.person.name) }
             )
+    }
+}
+
+/** The ranking of one evaluation period (its first and last day) inside the chosen range. */
+class ExemplarPeriod(val from: LocalDate, val to: LocalDate, val ranking: Map<Employment, List<ExemplarRow>>)
+
+/**
+ * «به تفکیک دوره»: one ranking for every evaluation period (دورهٔ ارزیابی) that touches [from]..[to] and has at least
+ * one complete evaluation, newest period first. An empty bound means no limit.
+ */
+fun exemplarByPeriod(
+    people: List<Person>,
+    evaluations: List<EvaluationEntry>,
+    from: LocalDate? = null,
+    to: LocalDate? = null
+): List<ExemplarPeriod> {
+    val complete = evaluations.filter { it.isComplete && (from == null || it.dateTo >= from) && (to == null || it.date <= to) }
+    return evaluationPeriods(complete).map { (a, b) ->
+        ExemplarPeriod(a, b, exemplarRanking(people, complete.filter { it.date == a && it.dateTo == b }))
     }
 }

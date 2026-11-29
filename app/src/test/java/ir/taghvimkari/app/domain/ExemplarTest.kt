@@ -35,4 +35,37 @@ class ExemplarTest {
         assertEquals(2, r.single().evaluationCount)
         assertEquals(Evaluations.finalScore(EvaluationItems.count * 4), r.single().average, 1e-9)
     }
+
+    @Test fun dateRangeLimitsWhichEvaluationsCount() {
+        val people = listOf(person("a", "الف", Employment.OFFICIAL), person("b", "ب", Employment.OFFICIAL))
+        val early = day
+        val late = day.plusDays(40)
+        val evals = listOf(
+            eval("a", 5, "a1").copy(date = early, dateTo = early),
+            eval("b", 3, "b1").copy(date = early, dateTo = early),
+            eval("a", 2, "a2").copy(date = late, dateTo = late),
+            eval("b", 4, "b2").copy(date = late, dateTo = late)
+        )
+        val whole = exemplarRanking(people, evals).getValue(Employment.OFFICIAL)
+        assertEquals(2, whole.size)
+        val onlyEarly = exemplarRanking(people, evals, early, early.plusDays(10)).getValue(Employment.OFFICIAL)
+        assertEquals(listOf("الف", "ب"), onlyEarly.map { it.person.name })
+        val onlyLate = exemplarRanking(people, evals, late, late).getValue(Employment.OFFICIAL)
+        assertEquals(listOf("ب", "الف"), onlyLate.map { it.person.name })
+        assertEquals(emptyList<ExemplarRow>(), exemplarRanking(people, evals, late.plusDays(5), null).getValue(Employment.OFFICIAL))
+    }
+
+    @Test fun byPeriodGivesOneRankingPerPeriodNewestFirst() {
+        val people = listOf(person("a", "الف", Employment.OFFICIAL), person("b", "ب", Employment.OFFICIAL))
+        val late = day.plusDays(40)
+        val evals = listOf(
+            eval("a", 5, "a1"), eval("b", 3, "b1"),
+            eval("a", 2, "a2").copy(date = late, dateTo = late), eval("b", 4, "b2").copy(date = late, dateTo = late)
+        )
+        val periods = exemplarByPeriod(people, evals)
+        assertEquals(listOf(late, day), periods.map { it.from })
+        assertEquals("ب", periods[0].ranking.getValue(Employment.OFFICIAL).first().person.name)
+        assertEquals("الف", periods[1].ranking.getValue(Employment.OFFICIAL).first().person.name)
+        assertEquals(1, exemplarByPeriod(people, evals, day, day.plusDays(5)).size)
+    }
 }
