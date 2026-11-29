@@ -10,7 +10,7 @@ import java.time.LocalDate
 object Transfer {
 
     private fun closeOld(p: Person, from: LocalDate): List<ScheduleSegment> =
-        p.history + ScheduleSegment(from, p.pattern, p.startDate, p.startWeekday, p.shiftName, p.leaderId)
+        p.history + ScheduleSegment(from, p.pattern, p.startDate, p.startWeekday, p.shiftName, p.leaderId, p.cycle)
 
     /**
      * Moves [person] alone to shift [shiftName]. If [leader] is given he joins that team and takes the leader's
@@ -23,6 +23,7 @@ object Transfer {
                 shiftName = shiftName,
                 leaderId = leader.id,
                 pattern = leader.pattern,
+                cycle = leader.cycle,
                 startDate = leader.startDate,
                 startWeekday = leader.startWeekday,
                 history = history
@@ -44,11 +45,11 @@ object Transfer {
         val hb = closeOld(b, from)
         // A leader keeps leading: only plain members are re-pointed to the other team.
         val na = a.copy(
-            shiftName = b.shiftName, leaderId = b.leaderId, pattern = b.pattern,
+            shiftName = b.shiftName, leaderId = b.leaderId, pattern = b.pattern, cycle = b.cycle,
             startDate = b.startDate, startWeekday = b.startWeekday, history = ha
         )
         val nb = b.copy(
-            shiftName = a.shiftName, leaderId = a.leaderId, pattern = a.pattern,
+            shiftName = a.shiftName, leaderId = a.leaderId, pattern = a.pattern, cycle = a.cycle,
             startDate = a.startDate, startWeekday = a.startWeekday, history = hb
         )
         return na to nb

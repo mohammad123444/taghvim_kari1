@@ -52,10 +52,14 @@ import java.time.LocalDate
 private val PresentGreen = Color(0xFF218838)
 private val NightIndigo = Color(0xFF4F46C8)
 private val RestGray = Color(0xFF757575)
+private val MorningAmber = Color(0xFFB7791F)
+private val EveningOrange = Color(0xFFD9622B)
 
 private fun bucketColor(bucket: Bucket): Color = when (bucket) {
     Bucket.DAY -> PresentGreen
     Bucket.NIGHT -> NightIndigo
+    Bucket.MORNING -> MorningAmber
+    Bucket.EVENING -> EveningOrange
     else -> RestGray
 }
 
@@ -69,7 +73,7 @@ fun DashboardScreen(people: List<Person>) {
 
     val active = people.filter { it.active }
     val shiftsToday = active.map { ShiftEngine.shift(it, today) }
-    val dayCount = shiftsToday.count { it == Shift.DAY || it == Shift.WORK }
+    val dayCount = shiftsToday.count { it == Shift.DAY || it == Shift.WORK || it == Shift.MORNING || it == Shift.EVENING }
     val nightCount = shiftsToday.count { it == Shift.NIGHT }
     val restCount = shiftsToday.count { it == Shift.REST }
 
@@ -226,6 +230,8 @@ private fun CategoryBox(
         val hasShortRest = items.any { !it.first.pattern.hasTwoRestWeeks }
         buildList {
             add(Bucket.DAY)
+            if (items.any { it.second.shift == Shift.MORNING }) add(Bucket.MORNING)
+            if (items.any { it.second.shift == Shift.EVENING }) add(Bucket.EVENING)
             add(Bucket.NIGHT)
             if (hasShortRest) add(Bucket.REST)
             if (hasTwoWeekRest) {

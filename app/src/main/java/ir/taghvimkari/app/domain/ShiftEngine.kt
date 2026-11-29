@@ -34,7 +34,8 @@ object ShiftEngine {
         val seg = person.history.sortedBy { it.until }.firstOrNull { date.isBefore(it.until) } ?: return person
         return person.copy(
             pattern = seg.pattern, startDate = seg.startDate, startWeekday = seg.startWeekday,
-            shiftName = seg.shiftName, leaderId = seg.leaderId, history = emptyList()
+            shiftName = seg.shiftName, leaderId = seg.leaderId, cycle = seg.cycle,
+            history = emptyList()
         )
     }
 
@@ -43,6 +44,20 @@ object ShiftEngine {
         if (person.pattern == Pattern.OFFICIAL_DAYS) {
             val isWorkday = persianWeekday(date) in 0..4 && date !in officialHolidays
             return if (isWorkday) Shift.WORK else Shift.REST
+        }
+        if (person.pattern == Pattern.CUSTOM_DAYS) {
+            // The blocks (e.g. 2 days morning, 2 days evening, 2 days night, 2 days rest) repeat from the start date itself.
+            val blocks = parseCycle(person.cycle)
+            val total = blocks.sumOf { it.days }
+            if (total <= 0) return Shift.REST
+            val since = ChronoUnit.DAYS.between(person.startDate, date)
+            if (since < 0) return Shift.REST
+            var pos = (since % total).toInt()
+            for (b in blocks) {
+                if (pos < b.days) return b.shift
+                pos -= b.days
+            }
+            return Shift.REST
         }
         // The cycle starts on the first [startWeekday] on or after the chosen start date.
         val start = person.startDate
@@ -55,13 +70,14 @@ object ShiftEngine {
             Pattern.DAY_NIGHT_REST -> when (week) { 0 -> Shift.DAY; 1 -> Shift.NIGHT; else -> Shift.REST }
             Pattern.WORK_REST -> if (week == 0) Shift.WORK else Shift.REST
             Pattern.DAY_NIGHT_REST2 -> when (week) { 0 -> Shift.DAY; 1 -> Shift.NIGHT; else -> Shift.REST }
-            Pattern.OFFICIAL_DAYS -> Shift.REST
+            Pattern.OFFICIAL_DAYS, Pattern.CUSTOM_DAYS -> Shift.REST
         }
     }
 
     /** First day of the cycle, or null for the fixed official-days pattern. */
     fun anchor(person: Person): LocalDate? {
         if (person.pattern == Pattern.OFFICIAL_DAYS) return null
+        if (person.pattern == Pattern.CUSTOM_DAYS) return person.startDate
         val start = person.startDate
         return start.plusDays(((person.startWeekday - persianWeekday(start) + 7) % 7).toLong())
     }

@@ -141,10 +141,10 @@ fun SettingsScreen(viewModel: PeopleViewModel) {
             }
 
             val folder = viewModel.autoBackupFolder
-            Text("ذخیرهٔ خودکار هفتگی", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            Text("ذخیرهٔ خودکار", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             if (folder == null) {
                 Text(
-                    "پوشه‌ای انتخاب کنید تا هر هفته، با باز کردن برنامه، یک فایل پشتیبان خودکار در آن ذخیره شود؛ با حذف برنامه یا خراب شدن گوشی هم می‌ماند.",
+                    "پوشه‌ای انتخاب کنید تا بعد از هر ثبت، ویرایش یا حذف، اطلاعات خودکار در آن ذخیره شود؛ با حذف برنامه یا خراب شدن گوشی هم می‌ماند.",
                     color = Color.Gray, style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("انتخاب پوشه") }
@@ -166,7 +166,7 @@ fun SettingsScreen(viewModel: PeopleViewModel) {
                     OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Text("تغییر پوشه") }
                     OutlinedButton(onClick = { viewModel.setAutoBackupFolder(null) }, modifier = Modifier.weight(1f)) { Text("خاموش") }
                 }
-                Text("سه فایل آخر نگه داشته می‌شود.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                Text("بعد از هر تغییر، فایل ${ir.taghvimkari.app.data.AutoBackup.LATEST_FILE} در این پوشه به‌روز می‌شود و هفته‌ای یک پشتیبان جدا هم (سه تای آخر) نگه داشته می‌شود.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
             }
         }
 

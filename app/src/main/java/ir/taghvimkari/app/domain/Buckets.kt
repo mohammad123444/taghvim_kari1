@@ -9,9 +9,11 @@ enum class Bucket(val title: String) {
     NIGHT("شب‌کار"),
     REST("استراحت"),
     REST_WEEK1("هفته اول استراحت"),
-    REST_WEEK2("هفته دوم استراحت");
+    REST_WEEK2("هفته دوم استراحت"),
+    MORNING("صبح‌کار"),
+    EVENING("عصرکار");
 
-    val working: Boolean get() = this == DAY || this == NIGHT
+    val working: Boolean get() = this == DAY || this == NIGHT || this == MORNING || this == EVENING
 }
 
 /** Only patterns with a two-week rest are split into "first" and "second" rest week. */
@@ -23,7 +25,12 @@ fun bucketOf(person: Person, status: DayStatus): Bucket {
         return if (status.working) Bucket.DAY else Bucket.REST
     }
     return when {
-        status.working -> if (status.shift == Shift.NIGHT) Bucket.NIGHT else Bucket.DAY
+        status.working -> when (status.shift) {
+            Shift.NIGHT -> Bucket.NIGHT
+            Shift.MORNING -> Bucket.MORNING
+            Shift.EVENING -> Bucket.EVENING
+            else -> Bucket.DAY
+        }
         // Everyone else who is resting is simply "استراحت".
         !person.pattern.hasTwoRestWeeks -> Bucket.REST
         // Cycle not begun yet: 8..14 rest days left = first rest week, 1..7 left = second (last) one.

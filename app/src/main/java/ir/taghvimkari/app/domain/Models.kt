@@ -20,14 +20,48 @@ enum class Pattern(val title: String, val cycleWeeks: Int) {
     DAY_NIGHT_REST("۱ هفته روز، ۱ هفته شب، ۱ هفته استراحت", 3),
     WORK_REST("۱ هفته کار، ۱ هفته استراحت", 2),
     DAY_NIGHT_REST2("۱ هفته روز، ۱ هفته شب، ۲ هفته استراحت", 4),
-    OFFICIAL_DAYS("ایام رسمی (شنبه تا چهارشنبه)", 0)
+    OFFICIAL_DAYS("ایام رسمی (شنبه تا چهارشنبه)", 0),
+    /** Free pattern: the blocks of [Person.cycle] (for example 2 days morning, 2 days evening, 2 days night, 2 days rest), repeated from the start date. */
+    CUSTOM_DAYS("دلخواه (روز کار / روز استراحت)", 0)
 }
 
 enum class Shift(val title: String) {
     DAY("روزکار"),
     NIGHT("شب‌کار"),
     WORK("کار"),
-    REST("استراحت")
+    REST("استراحت"),
+    MORNING("صبح‌کار"),
+    EVENING("عصرکار")
+}
+
+/** One block of a free pattern: [days] days of [shift] (REST = rest days). */
+data class CycleBlock(val shift: Shift, val days: Int)
+
+/** Letters used to store a free pattern as text, e.g. «M2,E2,N2,R2». */
+val CYCLE_CODES: List<Pair<Char, Shift>> = listOf(
+    'D' to Shift.DAY, 'M' to Shift.MORNING, 'E' to Shift.EVENING, 'N' to Shift.NIGHT, 'W' to Shift.WORK, 'R' to Shift.REST
+)
+
+private val cycleCache = java.util.concurrent.ConcurrentHashMap<String, List<CycleBlock>>()
+
+/** The blocks of a stored free pattern; anything invalid gives an empty list (the person then always rests). */
+fun parseCycle(text: String): List<CycleBlock> = cycleCache.getOrPut(text) {
+    text.split(',').mapNotNull { part ->
+        val t = part.trim()
+        val shift = CYCLE_CODES.firstOrNull { it.first == t.firstOrNull()?.uppercaseChar() }?.second ?: return@mapNotNull null
+        val days = t.drop(1).toIntOrNull() ?: return@mapNotNull null
+        if (days in 1..365) CycleBlock(shift, days) else null
+    }
+}
+
+fun cycleText(blocks: List<CycleBlock>): String =
+    blocks.joinToString(",") { b -> "${CYCLE_CODES.first { it.second == b.shift }.first}${b.days}" }
+
+/** A free pattern is valid when every part is understood and at least one block is work. */
+fun isValidCycle(text: String): Boolean {
+    val parts = text.split(',').filter { it.isNotBlank() }
+    val blocks = parseCycle(text)
+    return parts.isNotEmpty() && blocks.size == parts.size && blocks.any { it.shift != Shift.REST }
 }
 
 /** [startDate] is a Gregorian date internally; the UI shows it as Jalali. */
@@ -56,7 +90,9 @@ data class Person(
      */
     val history: List<ScheduleSegment> = emptyList(),
     /** شماره پرسنلی: optional, but when it is filled in it is unique among all people (see [normalizePersonnel]). */
-    val personnelNumber: String = ""
+    val personnelNumber: String = "",
+    /** Only for [Pattern.CUSTOM_DAYS]: the blocks of one cycle as text (see [parseCycle]); the cycle starts on [startDate]. */
+    val cycle: String = ""
 )
 
 /** The schedule a person had until (not including) [until]; used so a transfer does not rewrite the past. */
@@ -66,7 +102,8 @@ data class ScheduleSegment(
     val startDate: LocalDate,
     val startWeekday: Int,
     val shiftName: String,
-    val leaderId: String?
+    val leaderId: String?,
+    val cycle: String = ""
 )
 
 /** The shift names offered when registering a person. «A:2.1» = shift A, 2 weeks of work + 1 week of rest; «A:2.2» = 2 + 2. */

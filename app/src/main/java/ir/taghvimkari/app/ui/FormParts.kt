@@ -157,7 +157,7 @@ fun FormTextField(
         keyboardOptions = keyboardOptions,
         shape = FormFieldShape,
         colors = formFieldColors(accent, tint),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().keepVisibleWhenFocused()
     )
 }
 

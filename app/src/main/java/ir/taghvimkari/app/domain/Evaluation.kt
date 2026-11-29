@@ -173,3 +173,27 @@ fun buildEvaluationText(entry: EvaluationEntry, nameOf: String): String = buildS
     appendLine("تقسیم بر ${EvaluationItems.maxTotal.toPersian()} = ${formatScore(entry.finalScore)}")
     append("نمرهٔ نهایی: ${formatScore(entry.finalScore)} از ${EvaluationItems.FINAL_MAX.toPersian()} (${Evaluations.levelOf(entry.finalScore).title})")
 }
+
+/** One person in the «کارمند نمونه» ranking: the average final score of his complete evaluations. */
+data class ExemplarRow(val person: Person, val average: Double, val evaluationCount: Int)
+
+/**
+ * The ranking of the active people of each employment type (رسمی، قراردادی، پیمانکاری), from the best average final
+ * score down. Only people with at least one complete evaluation are listed; a tie goes to the one with more
+ * evaluations, then to the name.
+ */
+fun exemplarRanking(people: List<Person>, evaluations: List<EvaluationEntry>): Map<Employment, List<ExemplarRow>> {
+    val byPerson = evaluations.filter { it.isComplete }.groupBy { it.personId }
+    val rows = people.filter { it.active }.mapNotNull { p ->
+        val list = byPerson[p.id].orEmpty()
+        if (list.isEmpty()) null else ExemplarRow(p, Evaluations.average(list), list.size)
+    }
+    return Employment.entries.associateWith { emp ->
+        rows.filter { it.person.employment == emp }
+            .sortedWith(
+                compareByDescending<ExemplarRow> { it.average }
+                    .thenByDescending { it.evaluationCount }
+                    .thenComparator { a, b -> compareNames(a.person.name, b.person.name) }
+            )
+    }
+}

@@ -848,10 +848,9 @@ private fun FinalOpinionDialog(
                             }
                         }
                     }
-                } else if (typedName.isNotEmpty() && !nameIsValid) {
+                } else if (typedName.length >= MIN_SEARCH_CHARS && !nameIsValid) {
                     Text(
-                        if (typedName.length < MIN_SEARCH_CHARS) "حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف از نام را بنویسید و از فهرست انتخاب کنید."
-                        else "نامی با این حروف پیدا نشد؛ باید یکی از نام‌های فهرست را انتخاب کنید.",
+                        "نامی با این حروف پیدا نشد.",
                         color = if (showErrors) MaterialTheme.colorScheme.error else Color.Gray,
                         style = MaterialTheme.typography.bodySmall
                     )

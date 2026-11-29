@@ -54,9 +54,19 @@ class LocalStore(context: Context) {
                     canEvaluate = o.optBoolean("canEvaluate", leader),
                     shiftName = migrateShiftName(o.optString("shiftName", ""), pattern),
                     history = decodeHistory(o.optJSONArray("history")),
-                    personnelNumber = normalizePersonnel(o.optString("personnelNumber", ""))
+                    personnelNumber = normalizePersonnel(o.optString("personnelNumber", "")),
+                    cycle = decodeCycle(o)
                 )
             }.getOrNull()
+        }
+
+        /** The free pattern; version 2.9.1 saved only «days of work + days of rest», which is turned into blocks here. */
+        private fun decodeCycle(o: JSONObject): String {
+            val saved = o.optString("cycle", "")
+            if (saved.isNotBlank()) return saved
+            val work = o.optInt("workDays", 0).coerceIn(0, 365)
+            val rest = o.optInt("restDays", 0).coerceIn(0, 365)
+            return if (work > 0) "W$work" + (if (rest > 0) ",R$rest" else "") else ""
         }
 
         private fun decodeHistory(array: JSONArray?): List<ScheduleSegment> {
@@ -71,7 +81,8 @@ class LocalStore(context: Context) {
                         startDate = LocalDate.parse(o.getString("startDate")),
                         startWeekday = o.optInt("startWeekday", 0).coerceIn(0, 6),
                         shiftName = migrateShiftName(o.optString("shiftName", ""), segPattern),
-                        leaderId = o.optString("leaderId", "").ifBlank { null }
+                        leaderId = o.optString("leaderId", "").ifBlank { null },
+                        cycle = decodeCycle(o)
                     )
                 }.getOrNull()
             }
@@ -87,6 +98,7 @@ class LocalStore(context: Context) {
                         put("startWeekday", h.startWeekday)
                         put("shiftName", h.shiftName)
                         put("leaderId", h.leaderId ?: "")
+                        put("cycle", h.cycle)
                     }
                 )
             }
@@ -112,6 +124,7 @@ class LocalStore(context: Context) {
                         put("shiftName", p.shiftName)
                         put("history", encodeHistory(p.history))
                         put("personnelNumber", p.personnelNumber)
+                        put("cycle", p.cycle)
                     }
                 )
             }

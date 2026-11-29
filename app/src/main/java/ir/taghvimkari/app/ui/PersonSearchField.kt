@@ -123,7 +123,6 @@ fun PersonSearchField(
                 undoText = ""
             },
             label = { Text(label) },
-            placeholder = { Text(if (subjects != null) "بخشی از نام یا موضوع را بنویسید" else "بخشی از نام را بنویسید") },
             singleLine = true,
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -151,7 +150,7 @@ fun PersonSearchField(
                 undoText = ""
             }) { Text("↩ بازگرداندن «${undoText.trim()}»") }
         }
-        if (showing) {
+        if (showing && !tooShort) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
@@ -160,14 +159,7 @@ fun PersonSearchField(
             ) {
                 if (suggestions.isEmpty() && subjects == null) {
                     Text(
-                        if (tooShort) "حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف از نام را بنویسید." else "نامی با این حروف پیدا نشد.",
-                        Modifier.padding(12.dp),
-                        color = Color.Gray,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else if (tooShort) {
-                    Text(
-                        "حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف از نام یا موضوع را بنویسید.",
+                        "نامی با این حروف پیدا نشد.",
                         Modifier.padding(12.dp),
                         color = Color.Gray,
                         style = MaterialTheme.typography.bodySmall

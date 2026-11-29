@@ -133,7 +133,7 @@ fun EvaluationScreen(viewModel: PeopleViewModel) {
     val people = viewModel.people
     val evaluations = viewModel.evaluations
     val draft = viewModel.workingDraft
-    var mode by rememberSaveable { mutableStateOf(0) } // 0 new evaluation, 1 results
+    var mode by rememberSaveable { mutableStateOf(0) } // 0 new evaluation, 1 results, 2 کارمند نمونه
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var returnMode by rememberSaveable { mutableStateOf(0) }      // the page to go back to when a round ends
@@ -164,10 +164,10 @@ fun EvaluationScreen(viewModel: PeopleViewModel) {
         }
         val drafts = evaluations.count { !it.isComplete }
         SegmentedTabs(
-            options = listOf("ارزیابی جدید", "مشاهده ارزیابی"),
+            options = listOf("ارزیابی جدید", "مشاهده ارزیابی", "کارمند نمونه"),
             selected = mode,
             onSelect = { mode = it },
-            badges = listOf(null, evaluations.size.takeIf { it > 0 }?.toPersian())
+            badges = listOf(null, evaluations.size.takeIf { it > 0 }?.toPersian(), null)
         )
         if (drafts > 0) {
             Text(
@@ -184,6 +184,8 @@ fun EvaluationScreen(viewModel: PeopleViewModel) {
                 clearSignal = clearSignal,
                 onStart = ::startSession
             )
+        } else if (mode == 2) {
+            ExemplarSection(people, evaluations)
         } else {
             ResultsSection(
                 people = people,
@@ -384,7 +386,7 @@ private fun NewEvaluationSection(
         OutlinedTextField(
             shape = FormFieldShape, colors = formFieldColors(),
             value = query, onValueChange = { query = it },
-            label = { Text("جستجوی نام (حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف)") }, singleLine = true,
+            label = { Text("جستجوی نام") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
         )
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -394,9 +396,9 @@ private fun NewEvaluationSection(
             }) { Text("فقط ناتمام‌ها") }
             TextButton(onClick = { selectedText = "" }) { Text("هیچ‌کدام") }
         }
-        if (shown.isEmpty()) {
+        if (shown.isEmpty() && !searchTooShort(query)) {
             Text(
-                if (searchTooShort(query)) "برای جستجو حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف بنویسید." else "نیرویی پیدا نشد.",
+                "نیرویی پیدا نشد.",
                 color = Color.Gray,
                 style = MaterialTheme.typography.bodySmall
             )

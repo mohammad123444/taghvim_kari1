@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import ir.taghvimkari.app.BuildConfig
 import ir.taghvimkari.app.data.AutoBackup
 import ir.taghvimkari.app.data.BackupPrefs
@@ -89,6 +91,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         val rest = summaryCells.filterNot { it.personId == personId && it.periodKey == periodKey }
         summaryCells = if (new.isEmpty) rest else rest + new
         summaryStore.save(summaryCells)
+        scheduleAutoSave()
     }
 
     /** Sets (value) or clears (null) the «تشویقی» number of the given people for one period, saved once. */
@@ -101,6 +104,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         }
         summaryCells = cells
         summaryStore.save(summaryCells)
+        scheduleAutoSave()
     }
 
     var updateUi: UpdateUi by mutableStateOf(UpdateUi.Idle)
@@ -317,6 +321,33 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun commit() {
         store.save(people)
+        scheduleAutoSave()
+    }
+
+    /** Saves everything into the chosen backup folder (one file, overwritten) a moment after the last change. */
+    private var autoSaveJob: Job? = null
+    private fun scheduleAutoSave() {
+        val folder = autoBackupFolder ?: return
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            delay(1500)
+            val p = people; val r = reports; val e = evaluations; val c = summaryCells
+            if (p.isEmpty() && r.isEmpty() && e.isEmpty() && c.isEmpty()) return@launch
+            val app = getApplication<Application>()
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    AutoBackup.writeLatest(app, folder, AutoBackup.LATEST_FILE, DataExchange.seal(DataExchange.encodeFull(p, r, e, c)))
+                }.getOrNull()
+            }
+            autoBackupFailed = written == null
+        }
+    }
+
+    /** Registers many people at once (the Excel import). */
+    fun addMany(list: List<Person>) {
+        if (list.isEmpty()) return
+        people = people + list
+        commit()
     }
 
     /** Reads a received file; nothing changes until the user confirms (see the pending* states). */
@@ -355,14 +386,17 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
             data.reports?.let {
                 reports = mergeReports(reports, it, people).result
                 reportStore.save(reports)
+                scheduleAutoSave()
             }
             data.evaluations?.let {
                 evaluations = mergeEvaluations(evaluations, it, people).result
                 evaluationStore.save(evaluations)
+                scheduleAutoSave()
             }
             data.summary?.let {
                 summaryCells = mergeSummary(summaryCells, it).result
                 summaryStore.save(summaryCells)
+                scheduleAutoSave()
             }
         }
         pendingImport = null
@@ -381,6 +415,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
             reports + entry
         }
         reportStore.save(reports)
+        scheduleAutoSave()
     }
 
     /** Adds several new reports at once (one reward / punishment for many people). */
@@ -390,6 +425,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         val known = reports.map { it.id }.toHashSet()
         reports = reports + entries.filter { it.id !in known }
         reportStore.save(reports)
+        scheduleAutoSave()
     }
 
     /** The superior who gave the last final opinion; pre-filled in the next one. */
@@ -416,6 +452,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
     private fun replaceReport(entry: ReportEntry) {
         reports = reports.map { if (it.id == entry.id) entry else it }
         reportStore.save(reports)
+        scheduleAutoSave()
     }
 
     fun deleteReport(id: String) {
@@ -423,9 +460,11 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         val removed = reports.getOrNull(index) ?: return
         reports = reports.filterNot { it.id == id }
         reportStore.save(reports)
+        scheduleAutoSave()
         offerUndo("سابقهٔ «${removed.title}» حذف شد") {
             reports = restoreAt(reports, removed, index) { it.id == removed.id }
             reportStore.save(reports)
+            scheduleAutoSave()
         }
     }
 
@@ -437,6 +476,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
             evaluations + entry
         }
         evaluationStore.save(evaluations)
+        scheduleAutoSave()
     }
 
     fun deleteEvaluation(id: String) {
@@ -444,9 +484,11 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         val removed = evaluations.getOrNull(index) ?: return
         evaluations = evaluations.filterNot { it.id == id }
         evaluationStore.save(evaluations)
+        scheduleAutoSave()
         offerUndo("ارزیابی «${removed.personName}» حذف شد") {
             evaluations = restoreAt(evaluations, removed, index) { it.id == removed.id }
             evaluationStore.save(evaluations)
+            scheduleAutoSave()
         }
     }
 
@@ -456,9 +498,11 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         if (removed.isEmpty()) return
         evaluations = evaluations.filterNot { it.id in ids }
         evaluationStore.save(evaluations)
+        scheduleAutoSave()
         offerUndo("${removed.size} ارزیابی حذف شد") {
             evaluations = evaluations + removed.filter { r -> evaluations.none { it.id == r.id } }
             evaluationStore.save(evaluations)
+            scheduleAutoSave()
         }
     }
 
@@ -469,6 +513,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         pendingSummary?.let { incoming ->
             summaryCells = mergeSummary(summaryCells, incoming).result
             summaryStore.save(summaryCells)
+            scheduleAutoSave()
         }
         pendingSummary = null
     }
@@ -490,6 +535,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         pendingReports?.let { incoming ->
             reports = mergeReports(reports, incoming, people).result
             reportStore.save(reports)
+            scheduleAutoSave()
         }
         pendingReports = null
     }
@@ -507,6 +553,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
         pendingEvaluations?.let { incoming ->
             evaluations = mergeEvaluations(evaluations, incoming, people).result
             evaluationStore.save(evaluations)
+            scheduleAutoSave()
         }
         pendingEvaluations = null
     }
@@ -542,6 +589,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
                         category = if (head.category != old.category) head.category else p.category,
                         shiftName = if (head.shiftName != old.shiftName) head.shiftName else p.shiftName,
                         pattern = if (head.pattern != old.pattern) head.pattern else p.pattern,
+                        cycle = if (head.cycle != old.cycle) head.cycle else p.cycle,
                         startDate = if (dateChanged) head.startDate else p.startDate,
                         startWeekday = if (dateChanged) head.startWeekday else p.startWeekday
                     )

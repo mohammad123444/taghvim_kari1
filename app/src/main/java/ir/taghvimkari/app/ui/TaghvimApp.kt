@@ -78,6 +78,7 @@ fun TaghvimApp(viewModel: PeopleViewModel) {
     // Settings is opened from the gear in the header; this remembers where to return to.
     var pageBeforeSettings by rememberSaveable { mutableStateOf(0) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showExcel by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Person?>(null) }
     var showCompare by rememberSaveable { mutableStateOf(false) }
@@ -160,10 +161,12 @@ fun TaghvimApp(viewModel: PeopleViewModel) {
     if (showAdd) {
         AddPersonDialog(
             people = viewModel.people,
+            onImportExcel = { showAdd = false; showExcel = true },
             onDismiss = { showAdd = false },
             onSave = { head, members, _ -> viewModel.add(head, members); showAdd = false }
         )
     }
+    if (showExcel) PeopleImportDialog(viewModel) { showExcel = false }
 
     editing?.let { person ->
         AddPersonDialog(

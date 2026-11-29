@@ -1,6 +1,7 @@
 package ir.taghvimkari.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ir.taghvimkari.app.domain.CYCLE_CODES
 import ir.taghvimkari.app.domain.Category
+import ir.taghvimkari.app.domain.Shift
+import ir.taghvimkari.app.domain.isValidCycle
 import ir.taghvimkari.app.domain.Employment
 import ir.taghvimkari.app.domain.JalaliDate
 import ir.taghvimkari.app.domain.Pattern
@@ -43,6 +47,7 @@ import ir.taghvimkari.app.domain.normalizePersonnel
 import ir.taghvimkari.app.domain.personnelConflicts
 import ir.taghvimkari.app.domain.splitNameAndNumber
 import ir.taghvimkari.app.domain.toPersianDigits
+import ir.taghvimkari.app.domain.toLatinDigits
 import ir.taghvimkari.app.domain.patternForShift
 import ir.taghvimkari.app.domain.toPersian
 import java.time.LocalDate
@@ -66,6 +71,8 @@ fun AddPersonDialog(
     onTransfer: (() -> Unit)? = null,
     /** Only offered when editing; the caller asks for confirmation before really deleting. */
     onDelete: (() -> Unit)? = null,
+    /** Only offered when adding: opens the Excel import. */
+    onImportExcel: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (head: Person, members: List<Person>, applyToMembers: Boolean) -> Unit
 ) {
@@ -76,6 +83,8 @@ fun AddPersonDialog(
     var category by remember { mutableStateOf(initial?.category ?: Category.OPERATIONAL) }
     var applyToMembers by rememberSaveable { mutableStateOf(true) }
     var pattern by remember { mutableStateOf(initial?.pattern ?: patternForShift(SHIFT_NAMES.first()) ?: Pattern.DAY_NIGHT_REST) }
+    // The free pattern as text («M2,E2,N2,R2»): each part is a kind of day and how many days it lasts.
+    var cycleInput by rememberSaveable { mutableStateOf(initial?.cycle?.takeIf { it.isNotBlank() } ?: "D4,R2") }
     var shiftName by rememberSaveable { mutableStateOf(if (initial == null) SHIFT_NAMES.first() else initial.shiftName) }
     var startEpochDay by rememberSaveable { mutableStateOf((initial?.startDate ?: today).toEpochDay()) }
     var isLeader by rememberSaveable { mutableStateOf(initial?.isLeader ?: false) }
@@ -86,6 +95,8 @@ fun AddPersonDialog(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     val startDate = LocalDate.ofEpochDay(startEpochDay)
+    val cycleClean = cycleInput.toLatinDigits().replace(" ", "")
+    val customOk = pattern != Pattern.CUSTOM_DAYS || isValidCycle(cycleClean)
     // Each line of the members box: a name, and optionally a personnel number as its last word («علی رضایی ۱۲۳۴۵»).
     val memberEntries = membersText.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { splitNameAndNumber(it) }
         .filter { it.first.isNotBlank() }
@@ -110,6 +121,11 @@ fun AddPersonDialog(
         icon = "👤",
         subtitle = if (initial == null) "مشخصات و برنامهٔ کاری را وارد کنید" else "اطلاعات را تغییر دهید و ذخیره کنید",
         content = {
+            if (initial == null && onImportExcel != null) {
+                OutlinedButton(onClick = onImportExcel, shape = FormFieldShape, modifier = Modifier.fillMaxWidth()) {
+                    Text("📥 ورود از اکسل")
+                }
+            }
             FormSection("مشخصات", icon = "🪪") {
                 FormTextField(
                     value = name, onValueChange = { name = it },
@@ -136,16 +152,51 @@ fun AddPersonDialog(
                 FormChoiceChips("نام شیفت", SHIFT_NAMES, shiftName, perLine = 4) { v ->
                     shiftName = v
                     // the pattern follows the shift (A:2.1 → ۲ هفته روزکار + ۱ استراحت ...); it can still be changed below
-                    patternForShift(v)?.let { pattern = it }
+                    if (pattern != Pattern.CUSTOM_DAYS) patternForShift(v)?.let { pattern = it }
                 }
                 FormDropdown("الگوی شیفت", Pattern.entries.map { it.title }, pattern.title) { v ->
                     pattern = Pattern.entries.first { it.title == v }
                 }
-                Text(
-                    "با انتخاب شیفت، الگو خودکار تنظیم می‌شود؛ در صورت نیاز می‌توانید تغییرش دهید.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
-                )
+                if (pattern == Pattern.CUSTOM_DAYS) {
+                    // one row per block: kind of day + number of days + remove
+                    val parts = cycleInput.split(',').filter { it.isNotBlank() }.ifEmpty { listOf("D") }
+                    fun rebuild(list: List<String>) { cycleInput = list.joinToString(",") }
+                    parts.forEachIndexed { index, part ->
+                        val code = part.trim().firstOrNull()?.uppercaseChar() ?: 'D'
+                        val kind = CYCLE_CODES.firstOrNull { it.first == code }?.second ?: Shift.DAY
+                        val daysText = part.trim().drop(1)
+                        val bad = showErrors && daysText.toLatinDigits().toIntOrNull().let { it == null || it !in 1..365 }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1.3f)) {
+                                FormDropdown("نوع", CYCLE_CODES.map { it.second.title }, kind.title) { v ->
+                                    val c = CYCLE_CODES.first { it.second.title == v }.first
+                                    rebuild(parts.toMutableList().also { it[index] = "$c$daysText" })
+                                }
+                            }
+                            FormTextField(
+                                value = daysText.toLatinDigits().toIntOrNull()?.toString()?.toPersianDigits() ?: daysText,
+                                onValueChange = { v ->
+                                    val digits = v.toLatinDigits().filter { it.isDigit() }.take(3)
+                                    rebuild(parts.toMutableList().also { it[index] = "$code$digits" })
+                                },
+                                label = "روز", modifier = Modifier.weight(1f), isError = bad,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                            if (parts.size > 1) {
+                                TextButton(onClick = { rebuild(parts.toMutableList().also { it.removeAt(index) }) }) {
+                                    Text("حذف", color = Color.Red)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { rebuild(parts + "R1") },
+                        shape = FormFieldShape, modifier = Modifier.fillMaxWidth()
+                    ) { Text("+ افزودن مرحله") }
+                    if (showErrors && !customOk) {
+                        Text("همهٔ مرحله‌ها باید ۱ تا ۳۶۵ روز باشند و دست‌کم یکی کار باشد.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 FormDateField("تاریخ شروع", JalaliDate.from(startDate).display(), JalaliDate.longText(startDate)) { showPicker = true }
                 if (initial != null && onTransfer != null) {
                     OutlinedButton(onClick = onTransfer, shape = FormFieldShape, modifier = Modifier.fillMaxWidth()) { Text("جابجایی به شیفت دیگر") }
@@ -198,7 +249,9 @@ fun AddPersonDialog(
         },
         confirmButton = {
             FormSaveButton("ذخیره", onClick = {
-                if (name.isNotBlank() && conflicts.isNotEmpty()) {
+                if (name.isNotBlank() && !customOk) {
+                    showErrors = true
+                } else if (name.isNotBlank() && conflicts.isNotEmpty()) {
                     // a personnel number that is already taken: no registration, an error instead
                     showErrors = true
                     Toast.makeText(context, conflictText(conflicts.first()), Toast.LENGTH_LONG).show()
@@ -224,7 +277,8 @@ fun AddPersonDialog(
                         canEvaluate = initial?.canEvaluate ?: false,
                         shiftName = shiftName,
                         history = initial?.history ?: emptyList(),
-                        personnelNumber = normalizePersonnel(personnelNumber)
+                        personnelNumber = normalizePersonnel(personnelNumber),
+                        cycle = if (pattern == Pattern.CUSTOM_DAYS) cycleClean else ""
                     )
                     val members = if (isLeader) {
                         memberEntries.map { (n, number) ->
@@ -235,6 +289,7 @@ fun AddPersonDialog(
                                 workType = WorkTypes.default,
                                 employment = employment,
                                 pattern = pattern,
+                                cycle = head.cycle,
                                 startDate = startDate,
                                 startWeekday = weekday,
                                 leaderId = head.id,

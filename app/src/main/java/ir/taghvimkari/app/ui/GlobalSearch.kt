@@ -60,11 +60,11 @@ fun GlobalSearchDialog(viewModel: PeopleViewModel, onDismiss: () -> Unit) {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it; personId = "" },
-                        label = { Text("جست‌وجوی نام (دست‌کم سه حرف)") },
+                        label = { Text("جست‌وجوی نام") },
                         singleLine = true,
                         shape = FormFieldShape,
                         colors = formFieldColors(),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).keepVisibleWhenFocused()
                     )
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "بستن") }
                 }
@@ -85,7 +85,7 @@ fun GlobalSearchDialog(viewModel: PeopleViewModel, onDismiss: () -> Unit) {
 private fun SearchResults(viewModel: PeopleViewModel, query: String, onPick: (String) -> Unit) {
     when {
         query.isBlank() -> Hint("نام یک نفر را بنویسید تا ارزیابی‌ها و سوابق او یک‌جا دیده شود.")
-        searchTooShort(query) -> Hint("دست‌کم سه حرف بنویسید.")
+        searchTooShort(query) -> Unit
         else -> {
             val people = viewModel.people.filter { nameMatches(it.name, query) }
                 .sortedWith { a, b -> ir.taghvimkari.app.domain.compareNames(a.name, b.name) }

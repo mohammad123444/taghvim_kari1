@@ -73,7 +73,7 @@ fun PeopleScreen(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused(),
-            label = { Text("جستجو بر اساس نام یا شماره پرسنلی (حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف)") },
+            label = { Text("جستجو بر اساس نام یا شماره پرسنلی") },
             singleLine = true
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -92,8 +92,8 @@ fun PeopleScreen(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
-        if (filtered.isEmpty()) {
-            EmptyMessage(if (searchTooShort(query)) "برای جستجو حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف بنویسید." else "نیرویی پیدا نشد.")
+        if (filtered.isEmpty() && !searchTooShort(query)) {
+            EmptyMessage("نیرویی پیدا نشد.")
         }
         // Folded by shift name (A, B, C, D) and, inside, by employment; each shift leader first, then his members.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

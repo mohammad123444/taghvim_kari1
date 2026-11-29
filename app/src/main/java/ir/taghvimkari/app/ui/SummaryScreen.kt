@@ -170,7 +170,7 @@ fun SummaryScreen(viewModel: PeopleViewModel) {
             OutlinedTextField(
                 shape = FormFieldShape, colors = formFieldColors(),
                 value = query, onValueChange = { query = it },
-                label = { Text("جستجوی نام (حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف)") }, singleLine = true,
+                label = { Text("جستجوی نام") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -180,14 +180,17 @@ fun SummaryScreen(viewModel: PeopleViewModel) {
         }
 
         if (rows.isEmpty()) {
-            EmptyMessage(
-                when {
-                    !hasPeriod -> "ابتدا تاریخ «از» و «تا» را انتخاب کنید."
-                    people.none { it.active } -> "ابتدا در بخش «نیروها» افراد را ثبت کنید."
-                    searchTooShort(query) -> "برای جستجو حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف بنویسید."
-                    else -> "نیرویی پیدا نشد."
-                }
-            )
+            if (hasPeriod && people.any { it.active } && searchTooShort(query)) {
+                // a name still shorter than 3 characters: nothing to say
+            } else {
+                EmptyMessage(
+                    when {
+                        !hasPeriod -> "ابتدا تاریخ «از» و «تا» را انتخاب کنید."
+                        people.none { it.active } -> "ابتدا در بخش «نیروها» افراد را ثبت کنید."
+                        else -> "نیرویی پیدا نشد."
+                    }
+                )
+            }
         } else {
             val tableWidth = NAME_W + COL_W * 6
             AppCard {
@@ -479,7 +482,7 @@ private fun CellDialog(
                     // typed left-to-right so a minus stays on the left of the digits
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                     isError = !valid,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
                 )
                 if (comment != null) {
                     OutlinedTextField(
@@ -487,7 +490,7 @@ private fun CellDialog(
                         value = c, onValueChange = { c = it },
                         label = { Text("توضیح ملاحظات") },
                         minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
                     )
                 }
             }

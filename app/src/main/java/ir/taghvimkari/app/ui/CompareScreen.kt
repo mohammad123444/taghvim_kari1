@@ -53,6 +53,7 @@ import ir.taghvimkari.app.domain.shiftTitle
 import ir.taghvimkari.app.domain.MIN_SEARCH_CHARS
 import ir.taghvimkari.app.domain.Person
 import ir.taghvimkari.app.domain.nameMatches
+import ir.taghvimkari.app.domain.Pattern
 import ir.taghvimkari.app.domain.Shift
 import ir.taghvimkari.app.domain.ShiftEngine
 import ir.taghvimkari.app.domain.sortedByTeam
@@ -65,6 +66,8 @@ private const val MAX_DAYS = 400
 private const val SUNDAY = 1
 private val DayColor = RewardGreen
 private val NightColor = Color(0xFF4F46C8)
+private val MorningColor = Color(0xFFD9A441)
+private val EveningColor = Color(0xFFE0703A)
 private val RestColor = Color(0xFFD9D9E6)
 private val RestTextColor = Color(0xFF616161)
 private val NAME_WIDTH = 96.dp
@@ -73,12 +76,16 @@ private val NAME_WIDTH = 96.dp
 private fun kindOf(person: Person, date: LocalDate): Int = when (ShiftEngine.shift(person, date)) {
     Shift.REST -> 0
     Shift.NIGHT -> 2
+    Shift.MORNING -> 3
+    Shift.EVENING -> 4
     else -> 1
 }
 
 private fun kindColor(kind: Int): Color = when (kind) {
     1 -> DayColor
     2 -> NightColor
+    3 -> MorningColor
+    4 -> EveningColor
     else -> RestColor
 }
 
@@ -103,7 +110,7 @@ private fun runsOf(person: Person, from: LocalDate, days: Int): List<Pair<Int, I
 
 /** The day-by-day sheet of the comparison: one row per day, one column per person, plus totals at the bottom. */
 private fun compareSheet(chosen: List<Person>, from: LocalDate, days: Int): List<List<Any?>> {
-    fun kindName(k: Int) = when (k) { 0 -> "استراحت"; 2 -> "شب‌کار"; else -> "کار" }
+    fun kindName(k: Int) = when (k) { 0 -> "استراحت"; 2 -> "شب‌کار"; 3 -> "صبح‌کار"; 4 -> "عصرکار"; else -> "کار" }
     val header = listOf<Any?>("تاریخ", "روز هفته") + chosen.map { it.name } + listOf("وضعیت جمعی")
     val rows = ArrayList<List<Any?>>()
     rows.add(header)
@@ -241,6 +248,12 @@ fun CompareScreen(people: List<Person>) {
                         Legend(DayColor, "روزکار / کار")
                         Legend(NightColor, "شب‌کار")
                         Legend(RestColor, "استراحت")
+                    }
+                    if (chosen.any { it.pattern == Pattern.CUSTOM_DAYS }) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Legend(MorningColor, "صبح‌کار")
+                            Legend(EveningColor, "عصرکار")
+                        }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         Spacer(Modifier.width(nameWidth))
@@ -511,7 +524,7 @@ private fun PeoplePickerDialog(
                 OutlinedTextField(
                     shape = FormFieldShape, colors = formFieldColors(),
                     value = query, onValueChange = { query = it },
-                    label = { Text("جستجو (حداقل ${MIN_SEARCH_CHARS.toPersian()} حرف)") }, singleLine = true,
+                    label = { Text("جستجو") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().keepVisibleWhenFocused()
                 )
                 Row {
