@@ -237,12 +237,6 @@ fun ReportsScreen(viewModel: PeopleViewModel) {
                 Row {
                     HoursStat("تشویق", formatHours(totals.reward), RewardGreen, Modifier.weight(1f))
                     HoursStat("تنبیه", formatHours(totals.punishment), PunishRed, Modifier.weight(1f))
-                    HoursStat(
-                        "خالص",
-                        (if (totals.net < 0) "−" else "") + formatHours(abs(totals.net)),
-                        if (totals.net < 0) PunishRed else RewardGreen,
-                        Modifier.weight(1f)
-                    )
                 }
                 ShareBar(totals.reward, totals.punishment, height = 12.dp)
                 Text(
