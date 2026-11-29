@@ -4,15 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -197,26 +194,17 @@ fun SettingsScreen(viewModel: PeopleViewModel) {
     }
 }
 
-/** The last thing on the settings page: app name, version and the programmer, centered. */
+/** The last thing on the settings page: the programmer, centered on one line. */
 @Composable
 private fun AboutFooter() {
-    Column(
+    Text(
+        "برنامه‌نویس: محمد یگانه",
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("تقویم کاری", fontWeight = FontWeight.Bold, color = Navy, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Surface(color = Purple.copy(alpha = .12f), shape = RoundedCornerShape(50)) {
-            Text(
-                "نسخه ${BuildConfig.VERSION_NAME.toPersianDigits()}",
-                Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                color = Purple, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge
-            )
-        }
-        Box(Modifier.fillMaxWidth(.4f).height(1.dp).background(Color.Gray.copy(alpha = .3f)))
-        Text("برنامه‌نویس", color = Color.Gray, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-        Text("محمد یگانه", fontWeight = FontWeight.Bold, color = Navy, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-    }
+        textAlign = TextAlign.Center,
+        fontWeight = FontWeight.Bold,
+        color = Purple,
+        style = MaterialTheme.typography.titleSmall
+    )
 }
 
 @Composable

@@ -54,18 +54,4 @@ class ExemplarTest {
         assertEquals(listOf("ب", "الف"), onlyLate.map { it.person.name })
         assertEquals(emptyList<ExemplarRow>(), exemplarRanking(people, evals, late.plusDays(5), null).getValue(Employment.OFFICIAL))
     }
-
-    @Test fun byPeriodGivesOneRankingPerPeriodNewestFirst() {
-        val people = listOf(person("a", "الف", Employment.OFFICIAL), person("b", "ب", Employment.OFFICIAL))
-        val late = day.plusDays(40)
-        val evals = listOf(
-            eval("a", 5, "a1"), eval("b", 3, "b1"),
-            eval("a", 2, "a2").copy(date = late, dateTo = late), eval("b", 4, "b2").copy(date = late, dateTo = late)
-        )
-        val periods = exemplarByPeriod(people, evals)
-        assertEquals(listOf(late, day), periods.map { it.from })
-        assertEquals("ب", periods[0].ranking.getValue(Employment.OFFICIAL).first().person.name)
-        assertEquals("الف", periods[1].ranking.getValue(Employment.OFFICIAL).first().person.name)
-        assertEquals(1, exemplarByPeriod(people, evals, day, day.plusDays(5)).size)
-    }
 }

@@ -205,22 +205,3 @@ fun exemplarRanking(
             )
     }
 }
-
-/** The ranking of one evaluation period (its first and last day) inside the chosen range. */
-class ExemplarPeriod(val from: LocalDate, val to: LocalDate, val ranking: Map<Employment, List<ExemplarRow>>)
-
-/**
- * «به تفکیک دوره»: one ranking for every evaluation period (دورهٔ ارزیابی) that touches [from]..[to] and has at least
- * one complete evaluation, newest period first. An empty bound means no limit.
- */
-fun exemplarByPeriod(
-    people: List<Person>,
-    evaluations: List<EvaluationEntry>,
-    from: LocalDate? = null,
-    to: LocalDate? = null
-): List<ExemplarPeriod> {
-    val complete = evaluations.filter { it.isComplete && (from == null || it.dateTo >= from) && (to == null || it.date <= to) }
-    return evaluationPeriods(complete).map { (a, b) ->
-        ExemplarPeriod(a, b, exemplarRanking(people, complete.filter { it.date == a && it.dateTo == b }))
-    }
-}

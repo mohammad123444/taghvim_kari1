@@ -28,8 +28,8 @@ import ir.taghvimkari.app.domain.EvaluationEntry
 import ir.taghvimkari.app.domain.EvaluationItems
 import ir.taghvimkari.app.domain.Evaluations
 import ir.taghvimkari.app.domain.ExemplarRow
+import ir.taghvimkari.app.domain.JalaliDate
 import ir.taghvimkari.app.domain.Person
-import ir.taghvimkari.app.domain.exemplarByPeriod
 import ir.taghvimkari.app.domain.exemplarRanking
 import ir.taghvimkari.app.domain.periodText
 import java.time.LocalDate
@@ -39,50 +39,60 @@ import ir.taghvimkari.app.domain.toPersian
 /**
  * «کارمند نمونه»: for رسمی، قراردادی and پیمانکاری the page shows only the best person (the highest average final score of
  * his evaluations); the fold button lists everyone of that type from the best score to the lowest.
- * The «از» / «تا» boxes limit the evaluations to a date range, and «به تفکیک دوره» shows a separate ranking for every
- * evaluation period inside that range.
+ * It opens on the current Jalali month; «امسال» takes the whole Jalali year and «بازه زمانی» lets the user pick
+ * the «از» / «تا» dates (an empty box means no limit).
  */
 @Composable
 fun ExemplarSection(people: List<Person>, evaluations: List<EvaluationEntry>) {
+    var mode by rememberSaveable { mutableStateOf(0) } // 0 current month, 1 this year, 2 chosen range
     var fromEpoch by rememberSaveable { mutableStateOf(NO_DATE) }
     var toEpoch by rememberSaveable { mutableStateOf(NO_DATE) }
-    var split by rememberSaveable { mutableStateOf(0) } // 0 whole range, 1 period by period
     var picker by rememberSaveable { mutableStateOf(0) } // 0 closed, 1 from, 2 to
 
-    val from = if (fromEpoch == NO_DATE) null else LocalDate.ofEpochDay(fromEpoch)
-    val to = if (toEpoch == NO_DATE) null else LocalDate.ofEpochDay(toEpoch)
-    val ranking = remember(people, evaluations, fromEpoch, toEpoch) { exemplarRanking(people, evaluations, from, to) }
-    val periods = remember(people, evaluations, fromEpoch, toEpoch) { exemplarByPeriod(people, evaluations, from, to) }
+    val today = LocalDate.now()
+    val j = JalaliDate.from(today)
+    val monthFrom = JalaliDate(j.year, j.month, 1).toLocalDate()
+    val monthTo = JalaliDate(j.year, j.month, JalaliDate.monthLength(j.year, j.month)).toLocalDate()
+    val yearFrom = JalaliDate(j.year, 1, 1).toLocalDate()
+    val yearTo = JalaliDate(j.year, 12, JalaliDate.monthLength(j.year, 12)).toLocalDate()
+
+    val from: LocalDate?
+    val to: LocalDate?
+    when (mode) {
+        0 -> { from = monthFrom; to = monthTo }
+        1 -> { from = yearFrom; to = yearTo }
+        else -> {
+            from = if (fromEpoch == NO_DATE) null else LocalDate.ofEpochDay(fromEpoch)
+            to = if (toEpoch == NO_DATE) null else LocalDate.ofEpochDay(toEpoch)
+        }
+    }
+    val ranking = remember(people, evaluations, from, to) { exemplarRanking(people, evaluations, from, to) }
 
     Column(verticalArrangement = Arrangement.spacedBy(CardGap)) {
         AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("بازهٔ زمانی", color = Purple, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { picker = 1 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("از", fromEpoch)) }
-                OutlinedButton(onClick = { picker = 2 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("تا", toEpoch)) }
-            }
-            if (fromEpoch != NO_DATE || toEpoch != NO_DATE) {
-                TextButton(onClick = { fromEpoch = NO_DATE; toEpoch = NO_DATE }) { Text("پاک کردن بازه") }
-            }
-            SegmentedTabs(options = listOf("کل بازه", "به تفکیک دوره"), selected = split, onSelect = { split = it })
-        }
-
-        if (split == 0) {
-            Employment.entries.forEach { emp -> ExemplarGroup(emp.name, emp, ranking[emp].orEmpty()) }
-        } else if (periods.isEmpty()) {
-            EmptyMessage("در این بازه ارزیابی کامل‌شده‌ای ثبت نشده است.")
-        } else {
-            periods.forEach { period ->
-                Text(
-                    periodText(period.from, period.to),
-                    color = Navy, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+            SegmentedTabs(options = listOf("ماه جاری", "امسال", "بازه زمانی"), selected = mode, onSelect = { mode = it })
+            when (mode) {
+                0 -> Text(
+                    "${JalaliDate.MONTH_NAMES[j.month - 1]} ${j.year.toPersian()} • ${periodText(monthFrom, monthTo)}",
+                    color = Color.Gray, style = MaterialTheme.typography.bodySmall
                 )
-                Employment.entries.forEach { emp ->
-                    ExemplarGroup("${period.from.toEpochDay()}_${period.to.toEpochDay()}_${emp.name}", emp, period.ranking[emp].orEmpty())
+                1 -> Text(
+                    "سال ${j.year.toPersian()} • ${periodText(yearFrom, yearTo)}",
+                    color = Color.Gray, style = MaterialTheme.typography.bodySmall
+                )
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { picker = 1 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("از", fromEpoch)) }
+                        OutlinedButton(onClick = { picker = 2 }, modifier = Modifier.weight(1f)) { Text(dateBoxText("تا", toEpoch)) }
+                    }
+                    if (fromEpoch != NO_DATE || toEpoch != NO_DATE) {
+                        TextButton(onClick = { fromEpoch = NO_DATE; toEpoch = NO_DATE }) { Text("پاک کردن بازه") }
+                    }
                 }
             }
         }
+
+        Employment.entries.forEach { emp -> ExemplarGroup("$mode-${emp.name}", emp, ranking[emp].orEmpty()) }
     }
 
     if (picker != 0) {
@@ -91,7 +101,7 @@ fun ExemplarSection(people: List<Person>, evaluations: List<EvaluationEntry>) {
                 when {
                     picker == 1 && fromEpoch != NO_DATE -> fromEpoch
                     picker == 2 && toEpoch != NO_DATE -> toEpoch
-                    else -> LocalDate.now().toEpochDay()
+                    else -> today.toEpochDay()
                 }
             ),
             title = if (picker == 1) "تاریخ شروع" else "تاریخ پایان",
