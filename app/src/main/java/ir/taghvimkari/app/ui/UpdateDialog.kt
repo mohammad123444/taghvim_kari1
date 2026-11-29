@@ -50,8 +50,10 @@ fun UpdateDialog(state: UpdateUi, onDismiss: () -> Unit) {
         is UpdateUi.UpToDate -> MessageDialog(
             "بروزرسانی",
             "نسخهٔ نصب‌شده: ${BuildConfig.VERSION_NAME.toPersianDigits()}\n" +
-                (state.latest?.let { "آخرین نسخهٔ منتشرشده در GitHub: ${it.toPersianDigits()}\n" } ?: "در GitHub هنوز Release منتشرشده‌ای پیدا نشد.\n") +
-                "برای دیدن نسخهٔ جدید، شمارهٔ Release (Tag) باید بزرگ‌تر از نسخهٔ نصب‌شده باشد؛ مثلاً v۲٫۳٫۰.",
+                (state.latest?.let { "آخرین نسخهٔ منتشرشده در GitHub: ${it.toPersianDigits()}\n\nنسخهٔ جدیدتری وجود ندارد؛ برنامهٔ شما به‌روز است." }
+                    ?: "در GitHub هیچ Release یا Tag نسخه‌داری پیدا نشد.\n") +
+                (if (state.repo.isNotBlank()) "\nمخزن بررسی‌شده: ${state.repo}" else "") +
+                (if (state.latest == null) "\nاگر Release شما در مخزن دیگری است، همین مخزن اشتباه است؛ برنامه را از همان مخزن بسازید." else ""),
             onDismiss
         )
         is UpdateUi.Failed -> MessageDialog("بروزرسانی", state.reason, onDismiss)

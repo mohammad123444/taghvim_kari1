@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 sealed interface UpdateUi {
     data object Idle : UpdateUi
     data object Checking : UpdateUi
-    data class UpToDate(val latest: String?) : UpdateUi
+    data class UpToDate(val latest: String?, val repo: String = "") : UpdateUi
     data class Failed(val reason: String) : UpdateUi
     data class Available(val info: UpdateInfo) : UpdateUi
 }
@@ -650,7 +650,7 @@ class PeopleViewModel(app: Application) : AndroidViewModel(app) {
             val result = UpdateChecker.fetchLatest(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
             updateUi = when (result) {
                 is UpdateResult.Available -> UpdateUi.Available(result.info)
-                is UpdateResult.UpToDate -> if (manual) UpdateUi.UpToDate(result.latest) else UpdateUi.Idle
+                is UpdateResult.UpToDate -> if (manual) UpdateUi.UpToDate(result.latest, result.repo) else UpdateUi.Idle
                 is UpdateResult.Failed -> if (manual) UpdateUi.Failed(result.reason) else UpdateUi.Idle
             }
             checkInFlight = false
